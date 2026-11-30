@@ -74,7 +74,7 @@ jobs:
         run: |
           set -euo pipefail
           ./scripts/build_dependencies.sh -p ios -a arm64 2>&1 | tee "$GITHUB_WORKSPACE/utm-ios-dependencies.log"
-          test -f sysroot-ios-arm64/BUILD_SUCCESS
+          test -f build-ios-arm64/BUILD_SUCCESS
 
       - name: Install packaging tools
         shell: bash
