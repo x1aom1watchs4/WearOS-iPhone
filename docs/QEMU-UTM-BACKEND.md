@@ -1,37 +1,47 @@
-# Emulator backend assessment: QEMU / UTM
+# iOS emulator backend: QEMU through UTM
 
 Updated: 2026-11-30
 
-## Finding
+## Product architecture
 
-UTM is an existing iOS/macOS virtual-machine frontend built on QEMU. Its upstream documentation says it supports iOS 15+ and ARM64 guests, and that its interpreter-only UTM SE build works without JIT but is slower. The full QEMU TCG path relies on JIT for practical performance.
+WearOS-iPhone is an iOS application. Android and Wear OS are guest operating systems; they are not the application platform. The intended runtime is QEMU compiled for iOS ARM64, hosted by the SwiftUI app.
 
-Sources:
+UTM is the most concrete upstream reference because it already adapts QEMU to iOS. Its codebase is more than a drop-in Swift package: it includes a custom QEMU fork, build scripts, dependencies, virtual-machine management and UI. A proper integration is therefore an iOS-porting task, not a change to an Android project.
+
+## Verified upstream facts
+
+- UTM supports iOS 15+ on compatible jailbroken/TrollStore setups.
+- UTM's QEMU fork supports building QEMU as a shared library and has an ARM64 TCI interpreter path for JIT-less iOS.
+- On iOS, UTM runs the QEMU main loop in a pthread; iOS does not provide the macOS Hypervisor.framework path.
+- UTM's iOS build instructions require a recursive source checkout, prebuilt iOS sysroot dependencies (or building those dependencies), and Xcode.
+- UTM documents a TrollStore-compatible IPA with JIT. Its Hypervisor capability is limited to M1 iPads or newer, so it is not usable as hardware acceleration on iPhone 7.
+
+References:
 - https://docs.getutm.app/installation/ios/
-- https://github.com/utmapp/UTM
+- https://github.com/utmapp/UTM/blob/main/Documentation/iOSDevelopment.md
+- https://github.com/utmapp/UTM/blob/main/Documentation/Architecture.md
 
-## Relevance to iPhone 7 / iOS 15.8.8
+## iPhone 7 / iOS 15.8.8 implications
 
-- This gives the project a concrete emulator codebase to evaluate instead of inventing a virtual machine.
-- iPhone 7 is an ARM64 device. An ARM64 Android guest is the first architecture worth testing.
-- iOS does not provide the M1-class Hypervisor path on this iPhone. Any attempt would need QEMU software translation (TCG), not Apple's hardware virtualization.
-- UTM's iOS documentation describes TrollStore-compatible packaging, but the Hypervisor feature is limited to M1 iPads or newer. That Hypervisor capability must not be assumed on iPhone 7.
-- TCG performance on an A10 is unknown and may be too slow for a modern Android/Wear OS guest.
+- Use the iOS ARM64 build, not a macOS, Android or simulator binary.
+- Do not depend on Apple's Hypervisor.framework on this iPhone.
+- First target the QEMU TCG path. JIT-enabled execution may improve performance where the TrollStore build and device allow it; the JIT-less TCI path is a fallback and is expected to be slower.
+- Actual Android/Wear OS performance on A10 is unknown until measured on-device.
 
-## Licensing / integration gate
+## Integration strategy
 
-UTM is Apache-2.0, but its repository notes that it also uses LGPL/GPL components. Before copying or linking code into this project, identify every dependency, preserve notices, and satisfy the corresponding source-distribution obligations. The safest initial step is a separate proof-of-concept branch/submodule or a documented upstream build, not copying a large codebase blindly.
+1. Start from the UTM iOS codebase or extract its iOS QEMU integration with all required submodules, build settings and license notices preserved.
+2. Build the UTM iOS ARM64 sysroot dependencies on a macOS runner and produce a minimal iOS app that can initialize the QEMU engine.
+3. Boot a small ARM64 Linux guest before attempting Android. Record boot success, memory use, CPU load, app lifecycle behavior and whether the OS suspends the VM.
+4. Only after that proof, identify an Android guest format compatible with this QEMU machine model.
+5. Attempt Wear OS only after Android boot is reproducible. Wear OS images need the matching virtual hardware and guest boot layout; an Android SDK AVD package is not automatically a generic QEMU disk.
 
-## Wear OS guest gate
+## Build system reality
 
-A generic ARM64 Android boot image is not automatically a Wear OS image. Wear OS requires a compatible system image, product configuration, graphics/input integration, and proprietary Google components where applicable. Do not claim Wear OS boots until a reproducible guest image actually reaches the Android/Wear OS UI.
+The user's Windows PC does not need Android Studio to build the iOS application. The iOS app is built with Xcode on the GitHub Actions macOS runner. UTM's documented dependency build expects macOS/Xcode tooling and upstream sysroot artifacts.
 
-## Next measurable milestone
+The existing project does not yet include UTM/QEMU source or binaries. No emulator engine is claimed to be integrated.
 
-Build or adapt a minimal QEMU TCG iOS target and boot a small ARM64 Linux guest first. Record:
-1. whether the app launches on iOS 15;
-2. whether JIT is available in the chosen TrollStore packaging;
-3. guest boot success;
-4. RAM use, CPU load, and boot time.
+## Licensing
 
-Only after that milestone should Android boot be attempted.
+Before vendoring or linking UTM/QEMU, audit the exact source revision and every subcomponent. Preserve Apache, LGPL, GPL and other applicable notices and source-offer obligations. Do not copy binaries or source blindly.
