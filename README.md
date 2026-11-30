@@ -1,32 +1,36 @@
-# WearOS-iPhone
+# WearOS-iPhone — native iOS host app
 
-Research project to investigate running genuine Android/Wear OS components inside an iOS app on an iPhone 7 (A10, iOS 15.8.8).
+The product being built is an **iOS app for iPhone 7 running iOS 15.8.8**. Android and Wear OS are guest operating systems that the iOS app is intended to host. This repository is not an Android application.
 
-## Current implementation in source
+The Windows PC is only the development/control machine. Xcode builds the iOS app on a macOS GitHub Actions runner.
 
-- Native SwiftUI iOS app project targeting iOS 15.
-- Windows PowerShell helper to download Android and Wear OS ARM64 system-image packages through the Android SDK Manager.
-- Optional ZIP packaging for transfer to iPhone.
-- iOS file importer that copies selected guest archives into the app's private Documents/GuestImages directory.
+## Current verified code
 
-## Not implemented / not verified
+- Native SwiftUI iOS app project, deployment target iOS 15.
+- App can import ZIP packages and copy them into its private Documents/GuestImages folder.
+- Windows helper script exists for optional Android SDK package research; it is not required to build the iOS app.
 
-- No CPU/machine emulator is integrated.
+## Not implemented or verified
+
+- QEMU/UTM engine is not linked into this app.
 - No Android guest boots.
-- No Wear OS guest boots; Google Play Services and the full Wear OS runtime are not running in this app.
-- The guest ZIP archives are stored but not unpacked or executed.
-- IPA build and TrollStore installation on iPhone 7 are not yet verified.
+- No Wear OS guest boots.
+- Imported ZIP files are stored only; they are not unpacked or executed.
+- A successful unsigned IPA build and TrollStore installation on iPhone 7 have not yet been verified.
 
-## Download guest images
+## Correct engineering route
 
-See [docs/GUEST-IMAGES.md](docs/GUEST-IMAGES.md). The downloader uses Google's Android SDK package manager on Windows and honors the SDK license flow. Large SDK binaries are not committed to Git.
+1. Use the iOS-specific QEMU implementation from UTM as the emulator-engine basis, rather than trying to run the desktop Android Emulator inside iOS.
+2. Build the ARM64 iOS engine on a macOS/Xcode runner. UTM's own iOS build requires its source/submodules and iOS sysroot dependencies.
+3. Prove that a minimal ARM64 guest boots on iPhone 7 using QEMU TCG.
+4. Only then add a compatible Android guest image, and after Android works, a Wear OS image and its required device configuration.
+
+The iPhone 7 cannot use UTM's M1-iPad-only Hypervisor acceleration. The realistic path is software emulation; performance on its A10 chip must be measured and may be inadequate.
 
 ## Build
 
-GitHub Actions runs on pushes to main and can also be started manually from Actions → Build iOS IPA → Run workflow.
+The workflow is in .github/workflows/build-ipa.yml. It targets an iOS app and uses an Apple macOS runner with Xcode. Android Studio is not needed to build this iOS application.
 
-The output is intended to be an unsigned IPA for compatible sideloading. A successful Xcode build alone would not prove Android/Wear OS emulation works.
+## Guest images
 
-## Engineering direction
-
-The next major milestone is a compatible ARM64 emulator backend. The official SDK AVD images are not generic QEMU disks; the virtual device model, kernel/ramdisk, partition layout, graphics, input, and runtime integration still have to be solved and tested. A10 performance is unknown.
+The optional guest image notes in docs/GUEST-IMAGES.md are deferred research. Android SDK AVD packages are not universal raw QEMU disks and are not currently needed. Do not download them until the iOS QEMU backend and its expected guest format have been established.
