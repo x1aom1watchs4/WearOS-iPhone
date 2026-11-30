@@ -1,30 +1,26 @@
 # WearOS-iPhone
 
-Research project: feasibility work toward running Android/Wear OS components on iPhone hardware.
+Research project to investigate running genuine Android/Wear OS components inside an iOS app on an iPhone 7 (A10, iOS 15.8.8).
 
-## Status
+## Current verified implementation
 
-**No Wear OS port exists yet.** This repository starts as a technical investigation, not a simulator or a fake watch UI.
+- Native SwiftUI iOS app project targeting iOS 15.
+- Local file picker that reads metadata for a selected Android image/archive.
+- GitHub Actions workflow that builds an unsigned IPA artifact.
 
-## Important platform boundary
+## Not implemented
 
-Wear OS is built on Android. An iPhone app cannot replace iOS, boot a different kernel, or load Samsung's watch firmware. A real port would require a supported boot chain, device-specific kernel and drivers, Android userspace integration, and licensing/availability of the required Wear OS components. Apple's normal iOS app sandbox does not provide those capabilities.
+- No CPU/machine emulator is integrated.
+- No Android guest boots.
+- No Wear OS framework, Google Play Services, or Samsung watch firmware is included.
+- The file picker is input plumbing only; selecting an image does not run it.
 
-## Initial target scope
+## Build
 
-- Devices to investigate: iPhone (exact model and iOS version not yet supplied).
-- Watch targets that motivate the project: Galaxy Watch4, Watch5, Watch6, Watch7.
-- First milestone: identify the iPhone hardware/OS constraints and determine whether any Android userspace can be executed in a permitted environment.
-- Later milestones depend on that result. No milestone will be marked complete without a reproducible build or device test.
+GitHub Actions runs on pushes to `main` and can also be started manually from Actions → Build iOS IPA → Run workflow.
 
-## Repository layout
+The output is an **unsigned IPA**. It is intended for testing with a compatible sideloading tool such as TrollStore, but installation has not yet been verified on an iPhone 7. A successful Xcode build does not mean Android/Wear OS emulation works.
 
-- `docs/FEASIBILITY.md` — known technical constraints and decision gates.
-- `STATUS.md` — verified progress and blockers.
+## Engineering direction
 
-## What this project does not claim
-
-- It is not Samsung firmware.
-- It does not contain Wear OS source or proprietary Google/Samsung services.
-- It does not currently boot Android or Wear OS.
-- A visual mock-up is not considered a port.
+The next major milestone is to evaluate and integrate a real ARM64 machine emulator capable of running an Android guest on iOS 15/A10. This requires a compatible emulator port, guest boot image, memory/storage management, and performance testing. Until that exists, the app must continue to report the guest as not running.
