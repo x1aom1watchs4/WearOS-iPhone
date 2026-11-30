@@ -1,36 +1,44 @@
-# WearOS-iPhone — native iOS host app
+# WearOS-iPhone — iOS virtual-machine host
 
-The product being built is an **iOS app for iPhone 7 running iOS 15.8.8**. Android and Wear OS are guest operating systems that the iOS app is intended to host. This repository is not an Android application.
+The target is one **iOS app for iPhone 7 / iOS 15.8.8**. Android and Wear OS are guest systems that the iOS app is intended to run. This is not an Android application.
 
-The Windows PC is only the development/control machine. Xcode builds the iOS app on a macOS GitHub Actions runner.
+The Windows PC is only the development machine. The iOS app is built on a macOS GitHub Actions runner with Xcode.
 
-## Current verified code
+## Active iOS engine build
 
-- Native SwiftUI iOS app project, deployment target iOS 15.
-- App can import ZIP packages and copy them into its private Documents/GuestImages folder.
-- Windows helper script exists for optional Android SDK package research; it is not required to build the iOS app.
+The new workflow `.github/workflows/build-utm-ios.yml` checks out pinned upstream UTM/QEMU source with submodules, builds the ARM64 iOS sysroot and app, changes the app display name to **WearOS Runtime**, and packages a TrollStore-oriented IPA.
 
-## Not implemented or verified
+This is the initial engine-host milestone. The app is based on the upstream UTM VM host; it is not yet a purpose-built Wear OS launcher or a preconfigured Android/Wear OS machine.
 
-- QEMU/UTM engine is not linked into this app.
-- No Android guest boots.
-- No Wear OS guest boots.
-- Imported ZIP files are stored only; they are not unpacked or executed.
-- A successful unsigned IPA build and TrollStore installation on iPhone 7 have not yet been verified.
+## Current project code
 
-## Correct engineering route
+- SwiftUI iOS shell targeting iOS 15.
+- File importer can copy selected ZIP archives to the app's private Documents/GuestImages directory.
+- UTM/QEMU iOS source is built by the dedicated macOS workflow, not compiled as an Android app.
 
-1. Use the iOS-specific QEMU implementation from UTM as the emulator-engine basis, rather than trying to run the desktop Android Emulator inside iOS.
-2. Build the ARM64 iOS engine on a macOS/Xcode runner. UTM's own iOS build requires its source/submodules and iOS sysroot dependencies.
-3. Prove that a minimal ARM64 guest boots on iPhone 7 using QEMU TCG.
-4. Only then add a compatible Android guest image, and after Android works, a Wear OS image and its required device configuration.
+## Not yet verified
 
-The iPhone 7 cannot use UTM's M1-iPad-only Hypervisor acceleration. The realistic path is software emulation; performance on its A10 chip must be measured and may be inadequate.
+- The UTM/QEMU workflow has not yet produced a successful IPA artifact.
+- The resulting app has not yet been installed or launched on the physical iPhone 7.
+- No ARM64 guest has been booted on this iPhone.
+- Android and Wear OS are not running.
+- A generic Android SDK AVD archive is not automatically a QEMU-compatible disk image.
 
 ## Build
 
-The workflow is in .github/workflows/build-ipa.yml. It targets an iOS app and uses an Apple macOS runner with Xcode. Android Studio is not needed to build this iOS application.
+Open GitHub Actions and run **Build WearOS Runtime iOS (UTM/QEMU)**. The output artifact is `WearOS-iPhone-QEMU-iOS-arm64-TrollStore`. The previous SwiftUI-only shell build is retained as a manual diagnostic workflow and does not contain an emulator.
 
-## Guest images
+## Device constraints
 
-The optional guest image notes in docs/GUEST-IMAGES.md are deferred research. Android SDK AVD packages are not universal raw QEMU disks and are not currently needed. Do not download them until the iOS QEMU backend and its expected guest format have been established.
+iPhone 7 cannot use UTM's M1-iPad-only Hypervisor acceleration. The guest must use QEMU software emulation (TCG); actual speed on the A10 is unknown and may be inadequate.
+
+## Next milestones
+
+1. Produce the iOS ARM64 UTM/QEMU IPA.
+2. Install and launch it on iPhone 7, confirming the app opens.
+3. Boot a small ARM64 test guest and measure performance.
+4. Only then identify a matching Android guest format and subsequently Wear OS.
+
+## Upstream attribution
+
+The VM host uses upstream UTM at the commit recorded in the build workflow. See [UTM source and licensing notes](docs/UTM-SOURCE-NOTICES.md) and [the QEMU host build guide](docs/IOS-QEMU-BUILD.md).
