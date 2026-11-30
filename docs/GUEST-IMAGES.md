@@ -1,0 +1,46 @@
+# Downloading Android and Wear OS ARM64 guest images
+
+This project does **not** store Google's large SDK images in Git. They are downloaded locally on Windows through Google's Android SDK package manager, using the SDK licenses shown to the user.
+
+## Requirements
+
+- Windows 10/11
+- Android Studio with Android SDK Command-line Tools (latest) installed
+- An Android SDK directory, normally %LOCALAPPDATA%\Android\Sdk
+- Internet access and enough free disk space for two system images
+
+## Download
+
+Open PowerShell in the repository folder and run:
+
+    .\tools\Download-GuestImages.ps1
+
+To select a different SDK folder:
+
+    .\tools\Download-GuestImages.ps1 -SdkRoot "C:\Android\Sdk"
+
+The script lists packages available from the SDK, selects the newest listed ARM64 Android image (google_apis preferred) and ARM64 Wear OS image (signed image preferred when the API level matches), asks the Android SDK Manager to present its license flow, then installs both packages.
+
+By default, the script writes a manifest to:
+
+    %USERPROFILE%\Downloads\WearOS-iPhone-guest-images\guest-images.json
+
+The manifest points to the actual installed image directories under the Android SDK.
+
+## What these downloads are — and are not
+
+- Android and Wear OS are separate guest system-image packages.
+- Current Wear OS emulator releases have ARM64 variants. Wear OS 7 is based on Android 17; the October 2026 Wear OS 7.1 Canary image is also available for ARM64.
+- Starting with Wear OS 6, official emulator images are signed builds; root access and adb root are not available on those images.
+- These are **Android Emulator AVD system-image packages**, not universal raw disk images. A generic QEMU/UTM machine cannot be assumed to boot them without the matching virtual hardware, kernel/ramdisk, partition layout, and emulator integrations.
+- The current iOS app only inspects selected files. It does not yet include QEMU, Android Emulator's device model, a guest boot pipeline, or a working Wear OS runtime.
+- An ARM64 image matches the CPU instruction family, but does not guarantee acceptable performance on the iPhone 7 A10.
+
+No Android or Wear OS binaries are committed to this repository. This avoids bloating Git history and avoids redistributing SDK packages outside Google's SDK license flow.
+
+## Official references
+
+- https://developer.android.com/training/wearables/versions/7/setup
+- https://developer.android.com/training/wearables/versions/emulator/2026/10
+- https://developer.android.com/tools/sdkmanager
+- https://developer.android.com/training/wearables/get-started/emulator
