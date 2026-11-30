@@ -62,7 +62,7 @@ jobs:
           set -euo pipefail
           brew uninstall --ignore-dependencies --force cmake || true
           brew install bison pkg-config gettext glib-utils libgpg-error nasm make meson cmake
-          brew install llvm spirv-llvm-translator libxcb libxrandr ldid
+          brew install llvm spirv-llvm-translator spirv-tools libxcb libxrandr ldid
           python3 -m pip install --break-system-packages --user six pyparsing pyyaml setuptools distlib mako
           gem install --user-install xcpretty
           echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
