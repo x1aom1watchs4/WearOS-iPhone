@@ -1,8 +1,6 @@
-name: Build iOS IPA
+name: Build legacy SwiftUI shell (no emulator)
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -48,7 +46,7 @@ jobs:
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: WearOS-iPhone-unsigned-IPA
+          name: WearOS-iPhone-SwiftUI-shell-no-emulator
           path: build/WearOS-iPhone-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
