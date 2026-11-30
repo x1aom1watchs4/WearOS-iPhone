@@ -114,6 +114,17 @@ jobs:
             /usr/libexec/PlistBuddy -c 'Add :CFBundleName string "WearOS Runtime"' "$APP_PATH/Info.plist"
           /usr/bin/lipo -info "$APP_PATH/UTM"
 
+      - name: Ensure ldid packaging tool is installed
+        shell: bash
+        run: |
+          set -euxo pipefail
+          brew list --versions ldid || brew install ldid
+          BREW_PREFIX="$(brew --prefix)"
+          echo "$BREW_PREFIX/bin" >> "$GITHUB_PATH"
+          export PATH="$BREW_PREFIX/bin:$PATH"
+          command -v ldid
+          brew list --versions ldid
+
       - name: Package TrollStore-oriented IPA
         shell: bash
         working-directory: .build/UTM
