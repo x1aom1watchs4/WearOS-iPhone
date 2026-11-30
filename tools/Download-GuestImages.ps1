@@ -3,7 +3,8 @@ param(
     [string]$SdkRoot = "",
     [string]$OutputDirectory = (Join-Path $env:USERPROFILE "Downloads\WearOS-iPhone-guest-images"),
     [ValidateRange(0, 3)]
-    [int]$Channel = 3
+    [int]$Channel = 3,
+    [switch]$CreateTransferArchives
 )
 
 $ErrorActionPreference = "Stop"
@@ -94,11 +95,42 @@ foreach ($path in @($androidPath, $wearPath)) {
 }
 
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
+
+$androidArchive = $null
+$wearArchive = $null
+if ($CreateTransferArchives) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $androidArchive = Join-Path $OutputDirectory ("Android-API-{0}-arm64-v8a.zip" -f $androidImage.Api)
+    $wearArchive = Join-Path $OutputDirectory ("WearOS-API-{0}-arm64-v8a.zip" -f $wearImage.Api)
+
+    foreach ($archive in @($androidArchive, $wearArchive)) {
+        if (Test-Path -LiteralPath $archive) {
+            Remove-Item -LiteralPath $archive -Force
+        }
+    }
+
+    Write-Host "Creating transfer archive for Android image..."
+    [System.IO.Compression.ZipFile]::CreateFromDirectory(
+        $androidPath,
+        $androidArchive,
+        [System.IO.Compression.CompressionLevel]::Optimal,
+        $false
+    )
+    Write-Host "Creating transfer archive for Wear OS image..."
+    [System.IO.Compression.ZipFile]::CreateFromDirectory(
+        $wearPath,
+        $wearArchive,
+        [System.IO.Compression.CompressionLevel]::Optimal,
+        $false
+    )
+}
+
 $manifest = [ordered]@{
     generatedUtc = [DateTime]::UtcNow.ToString("o")
     architecture = "arm64-v8a"
     android = [ordered]@{ package = $androidImage.Package; api = $androidImage.Api; sdkDirectory = $androidPath }
     wearOs = [ordered]@{ package = $wearImage.Package; api = $wearImage.Api; sdkDirectory = $wearPath }
+    transferArchives = [ordered]@{ android = $androidArchive; wearOs = $wearArchive }
     note = "Android SDK AVD system-image packages; not standalone bootable QEMU disk images."
 }
 $manifestPath = Join-Path $OutputDirectory "guest-images.json"
@@ -109,6 +141,10 @@ Write-Host "Both ARM64 image packages are installed."
 Write-Host "Manifest: $manifestPath"
 Write-Host "Android files: $androidPath"
 Write-Host "Wear OS files: $wearPath"
+if ($CreateTransferArchives) {
+    Write-Host "Android transfer ZIP: $androidArchive"
+    Write-Host "Wear OS transfer ZIP: $wearArchive"
+}
 Write-Host ""
 Write-Host "Important: downloading images is not the same as booting them."
 Write-Host "The iOS app still needs a compatible QEMU/Android-Emulator runtime and boot integration."
