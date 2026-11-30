@@ -11,6 +11,7 @@ struct WearOSLauncherApp: App {
 struct ImportedGuestImage: Identifiable {
     let id = UUID()
     let name: String
+    let category: String
     let size: Int64
     let relativePath: String
 }
@@ -55,11 +56,17 @@ struct RuntimeStatusView: View {
                         } else {
                             ForEach(importedImages) { item in
                                 VStack(alignment: .leading, spacing: 4) {
+                                    Text(item.category.uppercased())
+                                        .font(.caption.weight(.bold))
+                                        .foregroundColor(.secondary)
                                     Text(item.name)
                                         .font(.subheadline.weight(.semibold))
                                         .lineLimit(2)
                                     Text(ByteCountFormatter.string(fromByteCount: item.size, countStyle: .file))
                                         .font(.caption)
+                                        .foregroundColor(.secondary)
+                                    Text(item.relativePath)
+                                        .font(.caption2)
                                         .foregroundColor(.secondary)
                                     Text("Copied to app storage • guest not running")
                                         .font(.caption)
@@ -95,6 +102,7 @@ struct RuntimeStatusView: View {
                 .padding()
             }
             .navigationBarTitleDisplayMode(.inline)
+            .onAppear(perform: loadImportedPackages)
             .fileImporter(
                 isPresented: $showingImporter,
                 allowedContentTypes: [.zip, .item],
@@ -163,9 +171,11 @@ struct RuntimeStatusView: View {
                     let values = try destinationURL.resourceValues(forKeys: [.fileSizeKey])
                     let size = Int64(values.fileSize ?? 0)
                     let relativePath = "Documents/GuestImages/" + destinationURL.lastPathComponent
+                    let category = imageCategory(for: destinationURL.lastPathComponent)
                     importedImages.append(
                         ImportedGuestImage(
                             name: destinationURL.lastPathComponent,
+                            category: category,
                             size: size,
                             relativePath: relativePath
                         )
@@ -178,6 +188,37 @@ struct RuntimeStatusView: View {
             }
         case .failure(let error):
             importMessage = "File selection failed: \(error.localizedDescription)"
+        }
+    }
+
+    private func imageCategory(for fileName: String) -> String {
+        fileName.lowercased().contains("wear") ? "Wear OS system image" : "Android system image"
+    }
+
+    private func loadImportedPackages() {
+        let fileManager = FileManager.default
+        let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let guestDirectory = documents.appendingPathComponent("GuestImages", isDirectory: true)
+
+        do {
+            try fileManager.createDirectory(at: guestDirectory, withIntermediateDirectories: true)
+            let files = try fileManager.contentsOfDirectory(
+                at: guestDirectory,
+                includingPropertiesForKeys: [.fileSizeKey],
+                options: [.skipsHiddenFiles]
+            )
+            importedImages = try files.sorted { $0.lastPathComponent < $1.lastPathComponent }.map { fileURL in
+                let values = try fileURL.resourceValues(forKeys: [.fileSizeKey])
+                let relativePath = "Documents/GuestImages/" + fileURL.lastPathComponent
+                return ImportedGuestImage(
+                    name: fileURL.lastPathComponent,
+                    category: imageCategory(for: fileURL.lastPathComponent),
+                    size: Int64(values.fileSize ?? 0),
+                    relativePath: relativePath
+                )
+            }
+        } catch {
+            importMessage = "Could not read stored packages: \(error.localizedDescription)"
         }
     }
 
