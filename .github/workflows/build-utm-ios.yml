@@ -5,19 +5,21 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/build-utm-ios.yml"
+      - ".github/scripts/patch-utm-ios.py"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Never cancel a long native iOS build just because another commit is pushed.
 concurrency:
   group: wearos-utm-ios-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build-utm-ios:
     name: Build ARM64 iOS QEMU host for TrollStore
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 360
     env:
       UTM_COMMIT: 3d4b8d8cb1ce93a8b1a9610695c12487685f0c15
@@ -27,24 +29,25 @@ jobs:
       - name: Checkout WearOS-iPhone
         uses: actions/checkout@v4
 
+      - name: Show runner and Xcode
+        shell: bash
+        run: |
+          set -euxo pipefail
+          sw_vers
+          xcode-select -p
+          xcodebuild -version
+          xcodebuild -showsdks
+
       - name: Checkout pinned UTM source with submodules
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           mkdir -p .build
           git clone --filter=blob:none https://github.com/utmapp/UTM.git .build/UTM
           git -C .build/UTM checkout "$UTM_COMMIT"
           git -C .build/UTM submodule update --init --recursive
           echo "UTM source commit: $(git -C .build/UTM rev-parse HEAD)"
           echo "UTM_SOURCE_COMMIT=$(git -C .build/UTM rev-parse HEAD)" >> "$GITHUB_ENV"
-
-      - name: Select Xcode
-        shell: bash
-        run: |
-          set -euo pipefail
-          xcode-select -p
-          xcodebuild -version
-          xcodebuild -showsdks
 
       - name: Cache UTM iOS ARM64 sysroot
         id: cache-sysroot
@@ -59,8 +62,8 @@ jobs:
         if: steps.cache-sysroot.outputs.cache-hit != 'true'
         shell: bash
         run: |
-          set -euo pipefail
-          brew uninstall --ignore-dependencies --force cmake || true
+          set -euxo pipefail
+          brew update
           brew install bison pkg-config gettext glib-utils libgpg-error nasm make meson cmake
           brew install llvm spirv-llvm-translator spirv-tools libxcb libxrandr ldid
           python3 -m pip install --break-system-packages --user six pyparsing pyyaml setuptools distlib mako
@@ -72,7 +75,7 @@ jobs:
         shell: bash
         working-directory: .build/UTM
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           ./scripts/build_dependencies.sh -p ios -a arm64 2>&1 | tee "$GITHUB_WORKSPACE/utm-ios-dependencies.log"
           test -f build-ios-arm64/BUILD_SUCCESS
 
@@ -83,24 +86,17 @@ jobs:
           path: .build/UTM/sysroot-ios-arm64
           key: utm-ios-arm64-${{ env.UTM_COMMIT }}-${{ hashFiles('.build/UTM/scripts/build_dependencies.sh', '.build/UTM/scripts/fixup.sh', '.build/UTM/patches/**') }}
 
-      - name: Install packaging tools
-        shell: bash
-        run: |
-          set -euo pipefail
-          brew install ldid
-          command -v ldid
-
       - name: Patch UTM sources for the available iOS SDK
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           python3 .github/scripts/patch-utm-ios.py
 
       - name: Build UTM iOS ARM64 application
         shell: bash
         working-directory: .build/UTM
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           mkdir -p "$GITHUB_WORKSPACE/out"
           ./scripts/build_utm.sh \
             -k iphoneos \
@@ -116,51 +112,39 @@ jobs:
             /usr/libexec/PlistBuddy -c 'Add :CFBundleDisplayName string "WearOS Runtime"' "$APP_PATH/Info.plist"
           /usr/libexec/PlistBuddy -c 'Set :CFBundleName "WearOS Runtime"' "$APP_PATH/Info.plist" 2>/dev/null || \
             /usr/libexec/PlistBuddy -c 'Add :CFBundleName string "WearOS Runtime"' "$APP_PATH/Info.plist"
-          echo "Built app bundle: $APP_PATH"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Info.plist"
           /usr/bin/lipo -info "$APP_PATH/UTM"
 
       - name: Package TrollStore-oriented IPA
         shell: bash
         working-directory: .build/UTM
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           mkdir -p "$GITHUB_WORKSPACE/out/package"
           ./scripts/package.sh ipa-hv \
             "$GITHUB_WORKSPACE/out/UTM.xcarchive" \
             "$GITHUB_WORKSPACE/out/package"
-
           test -s "$GITHUB_WORKSPACE/out/package/UTM.ipa"
           mv "$GITHUB_WORKSPACE/out/package/UTM.ipa" "$GITHUB_WORKSPACE/out/WearOS-iPhone-QEMU.ipa"
           unzip -t "$GITHUB_WORKSPACE/out/WearOS-iPhone-QEMU.ipa"
-          unzip -p "$GITHUB_WORKSPACE/out/WearOS-iPhone-QEMU.ipa" Payload/UTM.app/Info.plist > "$GITHUB_WORKSPACE/out/Packaged-Info.plist"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$GITHUB_WORKSPACE/out/Packaged-Info.plist"
           ls -lh "$GITHUB_WORKSPACE/out/WearOS-iPhone-QEMU.ipa"
 
       - name: Write build provenance and limits
+        if: success()
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           cat > "$GITHUB_WORKSPACE/out/BUILD-INFO.txt" <<EOF
           WearOS-iPhone QEMU host build
           UTM upstream: https://github.com/utmapp/UTM
           UTM source commit: $UTM_SOURCE_COMMIT
           iOS SDK: iphoneos
           CPU architecture: arm64
-          QEMU backend: TCG (software emulation; iOS Hypervisor is not available on iPhone 7)
           Packaging: UTM package.sh ipa-hv (TrollStore-oriented fake-signed IPA)
-          App display name: WearOS Runtime
-
-          IMPORTANT:
-          This is the first QEMU host-engine build, based on the upstream UTM application.
-          It does not contain a prepared Android or Wear OS guest image.
-          It does not claim that Android or Wear OS has booted.
-          The iPhone 7 A10 performance has not yet been measured.
-          See https://github.com/x1aom1watchs4/WearOS-iPhone for project status.
+          This is the QEMU host only; no Android or Wear OS guest is included or claimed to boot.
           EOF
-          cat "$GITHUB_WORKSPACE/out/BUILD-INFO.txt"
 
       - name: Upload iOS QEMU host IPA
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: WearOS-iPhone-QEMU-iOS-arm64-TrollStore
@@ -170,13 +154,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload build logs on failure
-        if: failure() || cancelled()
+      - name: Upload build diagnostics
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: WearOS-iPhone-QEMU-build-logs
+          name: WearOS-iPhone-QEMU-build-diagnostics
           path: |
             utm-ios-dependencies.log
             utm-ios-xcodebuild.log
-          if-no-files-found: ignore
+          if-no-files-found: warn
           retention-days: 14
