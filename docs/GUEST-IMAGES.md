@@ -5,15 +5,21 @@ This project does **not** store Google's large SDK images in Git. They are downl
 ## Requirements
 
 - Windows 10/11
-- Android Studio with Android SDK Command-line Tools (latest) installed
-- An Android SDK directory, normally %LOCALAPPDATA%\Android\Sdk
+- Android Studio installed from https://developer.android.com/studio/
 - Internet access and enough free disk space for both images and (when exporting) temporary ZIP archives
+
+In Android Studio, open **More Actions > SDK Manager** (or **Tools > SDK Manager** after a project is open). In the **SDK Tools** tab, enable **Android SDK Command-line Tools (latest)** and install it. The downloader uses the SDK Manager command-line tool.
 
 ## Download
 
-Open PowerShell in the repository folder and run:
+1. Download this repository using **Code > Download ZIP** and extract it, or clone it with Git.
+2. Open PowerShell in the extracted `WearOS-iPhone-main` folder.
+3. Run:
 
+    Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
     .\tools\Download-GuestImages.ps1 -CreateTransferArchives
+
+The script uses the stable SDK channel by default. It prints the selected Android and Wear OS ARM64 package IDs, asks the SDK Manager to show any SDK license prompts, and creates transfer ZIP files after the packages are installed. Review the displayed license terms before accepting them.
 
 The script lists packages available from the SDK, selects the newest listed ARM64 Android image (google_apis preferred) and ARM64 Wear OS image (signed image preferred when the API level matches), asks the Android SDK Manager to present its license flow, then installs both packages.
 
