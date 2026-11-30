@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build-utm-ios:
     name: Build ARM64 iOS QEMU host for TrollStore
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 360
     env:
       UTM_COMMIT: 3d4b8d8cb1ce93a8b1a9610695c12487685f0c15
@@ -34,9 +34,12 @@ jobs:
         run: |
           set -euxo pipefail
           sw_vers
+          test -d /Applications/Xcode_26.3.app/Contents/Developer
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
           xcode-select -p
           xcodebuild -version
           xcodebuild -showsdks
+          swift --version
 
       - name: Checkout pinned UTM source with submodules
         shell: bash
@@ -54,9 +57,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .build/UTM/sysroot-ios-arm64
-          key: utm-ios-arm64-${{ env.UTM_COMMIT }}-${{ hashFiles('.build/UTM/scripts/build_dependencies.sh', '.build/UTM/scripts/fixup.sh', '.build/UTM/patches/**') }}
-          restore-keys: |
-            utm-ios-arm64-${{ env.UTM_COMMIT }}-
+          key: utm-ios-arm64-xcode-26.3-${{ env.UTM_COMMIT }}-${{ hashFiles('.build/UTM/scripts/build_dependencies.sh', '.build/UTM/scripts/fixup.sh', '.build/UTM/patches/**') }}
 
       - name: Install UTM build prerequisites
         if: steps.cache-sysroot.outputs.cache-hit != 'true'
@@ -84,7 +85,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: .build/UTM/sysroot-ios-arm64
-          key: utm-ios-arm64-${{ env.UTM_COMMIT }}-${{ hashFiles('.build/UTM/scripts/build_dependencies.sh', '.build/UTM/scripts/fixup.sh', '.build/UTM/patches/**') }}
+          key: utm-ios-arm64-xcode-26.3-${{ env.UTM_COMMIT }}-${{ hashFiles('.build/UTM/scripts/build_dependencies.sh', '.build/UTM/scripts/fixup.sh', '.build/UTM/patches/**') }}
 
       - name: Patch UTM sources for the available iOS SDK
         shell: bash
