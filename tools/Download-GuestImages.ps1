@@ -3,7 +3,7 @@ param(
     [string]$SdkRoot = "",
     [string]$OutputDirectory = (Join-Path $env:USERPROFILE "Downloads\WearOS-iPhone-guest-images"),
     [ValidateRange(0, 3)]
-    [int]$Channel = 3,
+    [int]$Channel = 0,
     [switch]$CreateTransferArchives
 )
 
@@ -44,14 +44,14 @@ if ($LASTEXITCODE -ne 0) {
     throw "sdkmanager --list failed. Check Java / Android SDK installation."
 }
 
-$androidMatches = [regex]::Matches($listText, '(?m)^\s*(system-images;android-(\d+);(google_apis|default);arm64-v8a)\s+\|')
-$wearMatches = [regex]::Matches($listText, '(?m)^\s*(system-images;android-(\d+);(android-wear-signed|android-wear);arm64-v8a)\s+\|')
+$androidMatches = [regex]::Matches($listText, '(?m)^\s*(system-images;android-([0-9]+(?:\.[0-9]+)*(?:-[A-Za-z0-9._-]+)?);(google_apis(?:_playstore)?(?:_ps16k)?|default);arm64-v8a)\s+\|')
+$wearMatches = [regex]::Matches($listText, '(?m)^\s*(system-images;android-([0-9]+(?:\.[0-9]+)*(?:-[A-Za-z0-9._-]+)?);(android-wear-signed|android-wear);arm64-v8a)\s+\|')
 
 $androidCandidates = foreach ($m in $androidMatches) {
-    [pscustomobject]@{ Package = $m.Groups[1].Value; Api = [int]$m.Groups[2].Value; Variant = $m.Groups[3].Value }
+    [pscustomobject]@{ Package = $m.Groups[1].Value; Api = $m.Groups[2].Value; Variant = $m.Groups[3].Value }
 }
 $wearCandidates = foreach ($m in $wearMatches) {
-    [pscustomobject]@{ Package = $m.Groups[1].Value; Api = [int]$m.Groups[2].Value; Variant = $m.Groups[3].Value }
+    [pscustomobject]@{ Package = $m.Groups[1].Value; Api = $m.Groups[2].Value; Variant = $m.Groups[3].Value }
 }
 
 if (-not $androidCandidates) {
@@ -62,10 +62,10 @@ if (-not $wearCandidates) {
 }
 
 $androidImage = $androidCandidates |
-    Sort-Object @{ Expression = { $_.Api }; Descending = $true }, @{ Expression = { if ($_.Variant -eq "google_apis") { 1 } else { 0 } }; Descending = $true } |
+    Sort-Object @{ Expression = { [double]($_.Api -replace '-.*$', '') }; Descending = $true }, @{ Expression = { if ($_.Variant -like "google_apis*") { 1 } else { 0 } }; Descending = $true } |
     Select-Object -First 1
 $wearImage = $wearCandidates |
-    Sort-Object @{ Expression = { $_.Api }; Descending = $true }, @{ Expression = { if ($_.Variant -eq "android-wear-signed") { 1 } else { 0 } }; Descending = $true } |
+    Sort-Object @{ Expression = { [double]($_.Api -replace '-.*$', '') }; Descending = $true }, @{ Expression = { if ($_.Variant -eq "android-wear-signed") { 1 } else { 0 } }; Descending = $true } |
     Select-Object -First 1
 
 Write-Host ""
