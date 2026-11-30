@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build-utm-ios:
     name: Build ARM64 iOS QEMU host for TrollStore
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 360
     env:
       UTM_COMMIT: 3d4b8d8cb1ce93a8b1a9610695c12487685f0c15
