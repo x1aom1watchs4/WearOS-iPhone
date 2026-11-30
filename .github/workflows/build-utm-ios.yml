@@ -5,15 +5,14 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/build-utm-ios.yml"
-      - "docs/QEMU-UTM-BACKEND.md"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: wearos-utm-ios-${{ github.run_id }}
-  cancel-in-progress: false
+  group: wearos-utm-ios-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-utm-ios:
