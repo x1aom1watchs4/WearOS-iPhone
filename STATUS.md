@@ -3,24 +3,26 @@
 Updated: 2026-11-30
 
 ## Product target
-- Native iOS application for iPhone 7 / iOS 15.8.8.
-- Android and Wear OS are intended guest operating systems inside the iOS app.
-- Windows is the development machine; Xcode runs on a macOS CI runner.
+- One iOS app for iPhone 7 / iOS 15.8.8.
+- Android and Wear OS are guest operating systems hosted by the iOS app.
+- Windows is the development machine; Xcode runs on a macOS GitHub Actions runner.
 
 ## Implemented in source
-- SwiftUI iOS app project, minimum iOS 15.
-- Importer copies selected ZIP archives to the app's private Documents/GuestImages directory.
-- GitHub Actions workflow for an unsigned iOS IPA.
+- SwiftUI iOS shell, minimum iOS 15, with local ZIP archive import/storage.
+- Dedicated macOS GitHub Actions workflow to build pinned upstream UTM/QEMU for iOS ARM64 and package a TrollStore-oriented IPA.
+- Upstream source revision and licensing notes.
 
-## Not implemented / not verified
-- QEMU/UTM engine is not integrated.
-- No ARM64 guest has booted.
+## Pending / not verified
+- The new UTM/QEMU workflow has not yet completed successfully.
+- No verified IPA artifact yet.
+- No installation or launch test on iPhone 7.
+- No ARM64 guest has booted on the device.
 - Android is not running.
 - Wear OS is not running.
-- Imported archives are stored only; they are not unpacked or executed.
-- Successful IPA build and TrollStore installation on iPhone 7 are not verified.
+- No guest image is bundled or configured yet.
 
-## Next engineering milestone
-Build the UTM/QEMU iOS ARM64 engine on macOS CI and prove boot of a small ARM64 Linux guest using software translation. Do not make Android SDK downloads a prerequisite before the engine's accepted guest format is known.
+## Current architecture decision
+Use the upstream UTM iOS application as the initial QEMU host base instead of trying to embed the desktop Android Emulator into a custom iOS shell. The build workflow sets the app display name to WearOS Runtime. This is an initial host-engine milestone, not a finished Wear OS product.
 
-Do not describe the project as a working Android or Wear OS port until guests boot successfully on the physical iPhone 7.
+## Next test
+Build the IPA, install and launch it on iPhone 7, then boot a small ARM64 test guest with QEMU TCG and measure performance. Only after that should Android and Wear OS guest integration begin.
